@@ -1,0 +1,12 @@
+[package]
+name = "game"
+version = "0.1.0"
+edition = "2024"
+
+[dependencies]
+crossterm = "0.29.0"
+rand = "0.10.3"
+
+[[bin]]
+name = "2048"
+path = "2048.rs"
