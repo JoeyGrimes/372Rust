@@ -19,6 +19,10 @@
 use crossterm::event::{read, Event, KeyCode};
 use crossterm::terminal::{enable_raw_mode, disable_raw_mode};
 use std::time::Instant;
+use crossterm::execute;
+use crossterm::terminal::{Clear, ClearType};
+use crossterm::cursor::MoveTo;
+use std::io::stdout;
 
 /*
 Name: get_input()
@@ -314,6 +318,22 @@ fn place_new_tile(grid: &mut Vec<Vec<i32>>) {
 }
 
 /*
+Name: clear_screen()
+Purpose:
+Pre-condition:
+Post-condition:
+Parameters: None
+Returns: None
+*/
+fn clear_screen() {
+    execute!(
+        stdout(),
+        Clear(ClearType::All),
+        MoveTo(0, 0)
+    ).unwrap();
+}
+
+/*
 Name: random_index()
 Purpose: 
 Pre-condition: 
@@ -383,7 +403,7 @@ fn start_game(){
     place_new_tile(&mut grid);
 
     while !is_game_over_loss(&grid) &&  !is_game_over_win(&grid) {
-
+        clear_screen();
         let prev = grid.clone();
         render_grid(&grid);
         get_input(&mut grid);
