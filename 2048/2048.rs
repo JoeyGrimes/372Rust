@@ -23,6 +23,87 @@ use crossterm::execute;
 use crossterm::terminal::{Clear, ClearType};
 use crossterm::cursor::MoveTo;
 use std::io::stdout;
+use std::fs;
+
+const SCORE_FILE: &str = "scores.txt";
+
+/*
+Name: get_score()
+Purpose: Adds up every tile on the board to get the player's score
+Pre-condition: grid is a 4x4 board
+Post-condition: grid is unchanged but score is calculated
+Parameters: grid is the game board
+Returns: the total of all tiles
+*/
+
+fn get_score(grid: &Vec<Vec<i32>>) -> i32 {
+    let mut total = 0;
+    for i in 0..4 {
+        for j in 0..4 {
+            total += grid[i][j];
+        }
+    }
+    return total;
+}
+
+/*
+Name: load_scores()
+Purpose: Reads the saved scores from SCORE_FILE
+Pre-condition: None
+Post-condition: SCORE_FILE is unchanged and the saved scores are read
+Parameters: None
+Returns: the saved scores, or an empty list if there is no file yet
+*/
+fn load_scores() -> Vec<i32> {
+    let text = fs::read_to_string(SCORE_FILE).unwrap_or_default();
+    let mut scores: Vec<i32> = Vec::new();
+    for line in text.lines() {
+        if let Ok(n) = line.trim().parse::<i32>() {
+            scores.push(n);
+        }
+    }
+    return scores;
+}
+
+/*
+Name: save_score()
+Purpose: Adds a score to SCORE_FILE, keeping only the top 5
+Pre-condition: None
+Post-condition: SCORE_FILE holds the 5 highest scores, highest first
+Parameters: score - the score to add
+Returns: None
+*/
+fn save_score(score: i32) {
+    let mut scores = load_scores();
+    scores.push(score);
+    scores.sort();
+    scores.reverse();
+    scores.truncate(5);
+
+    let mut text = String::new();
+    for s in &scores {
+        text += &format!("{}\n", s);
+    }
+    if fs::write(SCORE_FILE, text).is_err() {
+        println!("Could not save your score");
+    }
+}
+
+/*
+Name: show_scoreboard()
+Purpose: Prints the top 5 saved scores
+Pre-condition: None
+Post-condition: None
+Parameters: None
+Returns: None
+*/
+fn show_scoreboard() {
+    println!("Top scores:");
+    let scores = load_scores();
+    for (place, s) in scores.iter().enumerate() {
+        println!("{}. {}", place + 1, s);
+    }
+}
 
 /*
 Name: get_input()
@@ -37,6 +118,9 @@ fn get_input(grid: &mut Vec<Vec<i32>>) {
 
     loop {
         if let Event::Key(key) = read().unwrap() {
+            if key.kind != crossterm::event::KeyEventKind::Press {
+                continue;
+            }
             match key.code {
                 KeyCode::Up => {
                     println!("Up\r");
@@ -240,11 +324,12 @@ fn get_input(grid: &mut Vec<Vec<i32>>) {
 
 /*
 Name: create_grid()
-Purpose: 
-Pre-condition: 
-Post-condition: 
+Purpose: Creates a grid of empty places where the blocks will sit. It's in the form
+of a 2D vector of i32s.
+Pre-condition: There is no board for the game to be played on.
+Post-condition: Board is created and filled with 0s to represent empty squares.
 Parameters: None
-Returns: None
+Returns: The grid itself
 */
 fn create_grid() -> Vec<Vec<i32>>{
     let mut grid: Vec<Vec<i32>> = vec![vec![0; 4]; 4];
@@ -256,9 +341,8 @@ fn create_grid() -> Vec<Vec<i32>>{
     return grid;
 }
 
-
 /*
-Name: is_game_over()
+Name: is_game_over_loss()
 Purpose: 
 Pre-condition: 
 Post-condition: 
@@ -421,13 +505,20 @@ fn start_game(){
     else {
         println!("Game over, you lose!");
     }
-    println!("Your time is: {} seconds", time.elapsed().as_secs());}
+    println!("Your time is: {} seconds", time.elapsed().as_secs());
+
+    let score = get_score(&grid);
+    println!("Your score: {}", score);
+    save_score(score);
+    show_scoreboard();
+    }
 
 /*
 Name: main()
-Purpose: 
-Pre-condition: 
-Post-condition: 
+Purpose: Shows the title screen and then waits for the player to start the game via
+enter. After each game it waits so the player can play another round
+Pre-condition: None
+Post-condition: The player typed q and pressed enter and the program has ended
 Parameters: None
 Returns: None
 */
@@ -453,7 +544,7 @@ fn main(){
         loop {
             let mut input = String::new();
             std::io::stdin().read_line(&mut input).unwrap();
-            if input == "\n"{
+            if input.trim().is_empty() {
                 start_game();
             }
             else if input.trim() == "q" || input.trim() == "Q"{
