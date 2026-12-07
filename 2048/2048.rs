@@ -23,6 +23,87 @@ use crossterm::execute;
 use crossterm::terminal::{Clear, ClearType};
 use crossterm::cursor::MoveTo;
 use std::io::stdout;
+use std::fs;
+
+const SCORE_FILE: &str = "scores.txt";
+
+/*
+Name: get_score()
+Purpose: Adds up every tile on the board to get the player's score
+Pre-condition: grid is a 4x4 board
+Post-condition: grid is unchanged but score is calculated
+Parameters: grid is the game board
+Returns: the total of all tiles
+*/
+
+fn get_score(grid: &Vec<Vec<i32>>) -> i32 {
+    let mut total = 0;
+    for i in 0..4 {
+        for j in 0..4 {
+            total += grid[i][j];
+        }
+    }
+    return total;
+}
+
+/*
+Name: load_scores()
+Purpose: Reads the saved scores from SCORE_FILE
+Pre-condition: None
+Post-condition: SCORE_FILE is unchanged and the saved scores are read
+Parameters: None
+Returns: the saved scores, or an empty list if there is no file yet
+*/
+fn load_scores() -> Vec<i32> {
+    let text = fs::read_to_string(SCORE_FILE).unwrap_or_default();
+    let mut scores: Vec<i32> = Vec::new();
+    for line in text.lines() {
+        if let Ok(n) = line.trim().parse::<i32>() {
+            scores.push(n);
+        }
+    }
+    return scores;
+}
+
+/*
+Name: save_score()
+Purpose: Adds a score to SCORE_FILE, keeping only the top 5
+Pre-condition: None
+Post-condition: SCORE_FILE holds the 5 highest scores, highest first
+Parameters: score - the score to add
+Returns: None
+*/
+fn save_score(score: i32) {
+    let mut scores = load_scores();
+    scores.push(score);
+    scores.sort();
+    scores.reverse();
+    scores.truncate(5);
+
+    let mut text = String::new();
+    for s in &scores {
+        text += &format!("{}\n", s);
+    }
+    if fs::write(SCORE_FILE, text).is_err() {
+        println!("Could not save your score");
+    }
+}
+
+/*
+Name: show_scoreboard()
+Purpose: Prints the top 5 saved scores
+Pre-condition: None
+Post-condition: None
+Parameters: None
+Returns: None
+*/
+fn show_scoreboard() {
+    println!("Top scores:");
+    let scores = load_scores();
+    for (place, s) in scores.iter().enumerate() {
+        println!("{}. {}", place + 1, s);
+    }
+}
 
 // this to re-structure the move logic so there's not as much repetition in the code
 fn make_move (grid: &mut Vec<Vec<i32>>) {
@@ -43,6 +124,9 @@ fn get_input(grid: &mut Vec<Vec<i32>>) {
 
     loop {
         if let Event::Key(key) = read().unwrap() {
+            if key.kind != crossterm::event::KeyEventKind::Press {
+                continue;
+            }
             match key.code {
                 KeyCode::Up => {
                     println!("Up\r");
@@ -246,12 +330,12 @@ fn get_input(grid: &mut Vec<Vec<i32>>) {
 
 /*
 Name: create_grid()
-Purpose: Creates the grid for the game. It is in the form of a double vector of integers. Each position
-is initially 0 to represent vacancy.
-Pre-condition: There's no grid for the game to be played on
-Post-condition: Grid is created and returned for future gameplay
+Purpose: Creates a grid of empty places where the blocks will sit. It's in the form
+of a 2D vector of i32s.
+Pre-condition: There is no board for the game to be played on.
+Post-condition: Board is created and filled with 0s to represent empty squares.
 Parameters: None
-Returns: Grid of vectors
+Returns: The grid itself
 */
 fn create_grid() -> Vec<Vec<i32>>{
     let mut grid: Vec<Vec<i32>> = vec![vec![0; 4]; 4];
@@ -263,15 +347,14 @@ fn create_grid() -> Vec<Vec<i32>>{
     return grid;
 }
 
-
 /*
 Name: is_game_over_loss()
-Purpose: This is the conditional method to determine if the game is over. The game is over in 2048 if you
-cannot move anymore and the grid is filled with numbers. All
-Pre-condition: Move has been made and the game needs to check to see if the game is over after that move
-Post-condition: Determination is made in boolean form
+Purpose: Checks if the player has lost. The game is lost when there are no empty
+squares and no two matching blocks next to each other
+Pre-condition: A move has been made and the game needs to check for losing
+Post-condition: The grid is unchanged
 Parameters: Takes in the grid of numbers
-Returns: True if the game is lost false otherwise
+Returns: True if the game is lost, false otherwise
 */
 fn is_game_over_loss(grid: &Vec<Vec<i32>>) -> bool {
     for i in 0..4{
@@ -438,15 +521,20 @@ fn start_game(){
     else {
         println!("Game over, you lose!");
     }
-    println!("Your time is: {} seconds", time.elapsed().as_secs());}
-    // Calculated the time with
+    println!("Your time is: {} seconds", time.elapsed().as_secs());
+
+    let score = get_score(&grid);
+    println!("Your score: {}", score);
+    save_score(score);
+    show_scoreboard();
+    }
 
 /*
 Name: main()
-Purpose: Entry point into the program. This function kicks off the loading screen by printing out
-the menu and accepts input from the user to start or end the game with enter and q, respectively.
+Purpose: Shows the title screen and then waits for the player to start the game via
+enter. After each game it waits so the player can play another round
 Pre-condition: None
-Post-condition: Game is started with the correct info printed out to start the game loop
+Post-condition: The player typed q and pressed enter and the program has ended
 Parameters: None
 Returns: None
 */
@@ -472,7 +560,7 @@ fn main(){
         loop {
             let mut input = String::new();
             std::io::stdin().read_line(&mut input).unwrap();
-            if input == "\n"{
+            if input.trim().is_empty() {
                 start_game();
             }
             else if input.trim() == "q" || input.trim() == "Q"{
